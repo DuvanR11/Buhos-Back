@@ -1,0 +1,94 @@
+// prisma/schema.prisma
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["fullTextSearchPostgres"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+enum Role {
+  ADMIN
+  USER
+}
+
+enum Platform {
+  FACEBOOK
+  INSTAGRAM
+  X
+  TIKTOK
+  LINKEDIN
+}
+
+enum TaskStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id               String          @id @default(uuid())
+  email            String          @unique
+  passwordHash     String
+  role             Role            @default(USER)
+  isActive         Boolean         @default(false)
+  
+  // Puntos y Rachas (Asegúrate de que solo estén una vez)
+  totalScore       Int             @default(0)
+  streakCount      Int             @default(0)
+  lastStreakUpdate DateTime?
+
+  // --- SISTEMA DE REFERIDOS ---
+  referralCode     String?         @unique
+  referredById     String?
+  referredBy       User?           @relation("UserReferrals", fields: [referredById], references: [id])
+  referrals        User[]          @relation("UserReferrals")
+  
+  // Relaciones
+  socialAccounts   SocialAccount[]
+  taskAudits       TaskAudit[]
+  
+  // Fechas de auditoría
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+}
+
+model SocialAccount {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  platform     Platform
+  username     String   
+  accessToken  String?  
+  createdAt    DateTime @default(now())
+  @@unique([userId, platform]) 
+}
+
+model Task {
+  id           String      @id @default(uuid())
+  title        String
+  description  String
+  platforms     String[]    @default(["FACEBOOK", "INSTAGRAM", "X", "TIKTOK"])
+  targetUrl    String      
+  rewardPoints Int
+  isActive     Boolean     @default(true)
+  audits       TaskAudit[]
+  createdAt    DateTime    @default(now())
+}
+
+model TaskAudit {
+  id           String     @id @default(uuid())
+  taskId       String
+  task         Task       @relation(fields: [taskId], references: [id])
+  userId       String
+  user         User       @relation(fields: [userId], references: [id])
+  platform     String
+  status       TaskStatus @default(PENDING)
+  evidenceUrl  String?    
+  adminNotes   String?    
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  @@unique([taskId, userId, platform]) 
+}
